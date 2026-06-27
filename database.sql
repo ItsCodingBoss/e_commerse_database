@@ -1,52 +1,56 @@
 SET NAMES utf8mb4;
-SET FOREIGN_KEY_CHECKS = 0; -- it dont check the constraits of foreign key
+SET FOREIGN_KEY_CHECKS = 0;
+ 
 DROP DATABASE IF EXISTS ecommerce_db;
-CREATE DATABASE ecommerse_db
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE ecommerce_db
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+USE ecommerce_db;
+ 
 
-USE ecommerse_db;
-CREATE TABLE  roles (
+CREATE TABLE roles (
 
-role_id     TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-role_name   VARCHAR(50) NOT NULL,
-description VARCHAR(250) NULL,
+role_id      TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+role_name    VARCHAR(50)  NOT NULL,
+description  VARCHAR(255) NULL,
 
-CONSTRAINT unique_roles UNIQUE (role_name)
-)ENGINE =InnoDB COMMENT ='System roles used for RBAC(admin, customer, vebder, support...)';
-
-
+CONSTRAINT uq_roles_role_name UNIQUE (role_name)
+) ENGINE=InnoDB COMMENT='System roles used for RBAC (admin, customer, vendor, support...)';
+ 
 CREATE TABLE users (
-user_id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-uuid              CHAR(36) NOT NULL,
-first_name        VARCHAR(60)  NOT NULL,
-last_name         VARCHAR(60)  NOT NULL,
-email             VARCHAR(150) NOT NULL,
-phone             VARCHAR(20)  NULL,
-password_hash     VARCHAR(225) NOT NULL,
-is_active         BOOLEAN      NOT NULL DEFAULT TRUE,
-email_verifed_at  DATETIME     NULL,
-created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-CONSTRAINT email     UNIQUE(email)
-)ENGINE =InnoDB COMMENT ='Application and usser(customers, staff, ventor)';
-CREATE INDEX idx_user_active ON users(is_active);
 
+user_id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+uuid               CHAR(36)     NOT NULL,
+first_name         VARCHAR(60)  NOT NULL,
+last_name          VARCHAR(60)  NOT NULL,
+email              VARCHAR(150) NOT NULL,
+phone              VARCHAR(20)  NULL,
+password_hash      VARCHAR(255) NOT NULL,
+is_active          BOOLEAN      NOT NULL DEFAULT TRUE,
+email_verified_at  DATETIME     NULL,
+created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+CONSTRAINT uq_users_uuid  UNIQUE (uuid),
+CONSTRAINT uq_users_email UNIQUE (email)
+)ENGINE=InnoDB COMMENT='Application end users (customers, vendors, staff)';
+ 
+CREATE INDEX idx_users_active ON users (is_active);
+ 
 CREATE TABLE user_roles (
 
-user_id     BIGINT  UNSIGNED   NOT NULL,
-role_id     TINYINT UNSIGNED   NOT NULL,
-granted_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+user_id  BIGINT UNSIGNED   NOT NULL,
+role_id  TINYINT UNSIGNED  NOT NULL,
+granted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-PRIMARY KEY (user_id, role_id), -- it hepls to not same user/roles pair become inserted twice 
-CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES user(user_id)
-   ON DELETE CASCADE ON UPDATE CASCADE,
+PRIMARY KEY (user_id, role_id),
+CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
 CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles(role_id)
-   ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB COMMENT='Many-to-many: which roles each user holds';
-
-
-CREATE TABLE address (
+    ON DELETE CASCADE ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Many-to-many: which roles each user holds';
+ 
+CREATE TABLE addresses (
 
 address_id    BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
 user_id       BIGINT UNSIGNED NOT NULL,
@@ -59,37 +63,42 @@ postal_code   VARCHAR(20)  NOT NULL,
 country       VARCHAR(60)  NOT NULL,
 is_default    BOOLEAN NOT NULL DEFAULT FALSE,
 created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
 CONSTRAINT fk_addresses_user FOREIGN KEY (user_id) REFERENCES users(user_id)
     ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB COMMENT='Billing / shipping addresses belonging to a user';
+)ENGINE=InnoDB COMMENT='Billing / shipping addresses belonging to a user';
  
-CREATE INDEX idx_addresses_user ON address (user_id, address_type);
-
+CREATE INDEX idx_addresses_user ON addresses (user_id, address_type);
+ 
 
 CREATE TABLE categories (
-categories_id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-parent_categories_id  INT UNSIGNED NULL,
-name                  VARCHAR(100) NOT NULL,
-slug                  VARCHAR(20)  NOT NULL,
-description           TEXT NULL,
-create_it             DATETIME NOT NULL DEFAULT  CURRENT_TIMESTAMP,
-CONSTRAINT categories_slug_unique UNIQUE(slug),
-CONSTRAINT parent_categories_reference FOREIGN KEY(parent_categories_id)
-REFERENCES categories(categories_id)
-ON DELETE SET NULL ON UPDATE CASCADE
-)ENGINE=InnoDB COMMENT='SELF REFERENCE TREE OF PRODUCT CATAGORIES / SUB CATAGORIES';
 
+category_id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+parent_category_id  INT UNSIGNED NULL,
+name                VARCHAR(100) NOT NULL,
+slug                VARCHAR(120) NOT NULL,
+description         TEXT NULL,
+created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+CONSTRAINT uq_categories_slug UNIQUE (slug),
+CONSTRAINT fk_categories_parent FOREIGN KEY (parent_category_id) REFERENCES categories(category_id)
+    ON DELETE SET NULL ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Self-referencing tree of product categories / sub-categories';
+ 
 CREATE TABLE brands (
+
 brand_id    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
 name        VARCHAR(100) NOT NULL,
 slug        VARCHAR(120) NOT NULL,
-log_url     VARCHAR(200) NOT NULL,
-website     VARCHAR(200) NOT NULL,
-CONSTRAINT unique_name UNIQUE(name),
-CONSTRAINT unique_slug UNIQUE(slug)
-)ENGINE=InnoDB COMMENT ='product manufactures/brands';
+logo_url    VARCHAR(255) NULL,
+website     VARCHAR(255) NULL,
 
+CONSTRAINT uq_brands_name UNIQUE (name),
+CONSTRAINT uq_brands_slug UNIQUE (slug)
+)ENGINE=InnoDB COMMENT='Product manufacturers / brands';
+ 
 CREATE TABLE products (
+
 product_id    BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
 sku           VARCHAR(64)   NOT NULL,
 name          VARCHAR(200)  NOT NULL,
@@ -101,16 +110,19 @@ base_price    DECIMAL(10,2) NOT NULL,
 is_active     BOOLEAN NOT NULL DEFAULT TRUE,
 created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
 CONSTRAINT uq_products_sku  UNIQUE (sku),
 CONSTRAINT uq_products_slug UNIQUE (slug),
-CONSTRAINT check_product_price CHECK(base_price>=0), -- some product have free trials and free books so base_price should be in 0
-CONSTRAINT fk_products_brand FOREIGN KEY (brand_id) REFERENCES brands(brand_id) 
- ON DELETE SET NULL ON UPDATE CASCADE,
-CONSTRAINT fk_product_catagories FOREIGN KEY (category_id) REFERENCES categories(categories_id)
- ON DELETE RESTRICT ON UPDATE CASCADE
-)ENGINE = InnoDB COMMENT='Sellable products (parent of variants)' ;
-
-
+CONSTRAINT chk_products_price CHECK (base_price >= 0),
+CONSTRAINT fk_products_brand FOREIGN KEY (brand_id) REFERENCES brands(brand_id)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(category_id)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Sellable products (parent of variants)';
+ 
+CREATE INDEX idx_products_category ON products (category_id, is_active);
+CREATE FULLTEXT INDEX ft_products_search ON products (name, description);
+ 
 CREATE TABLE product_images (
 
 image_id    BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -121,67 +133,135 @@ sort_order  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
 is_primary  BOOLEAN NOT NULL DEFAULT FALSE,
 
 CONSTRAINT fk_product_images_product FOREIGN KEY (product_id) REFERENCES products(product_id)
-   ON DELETE CASCADE ON UPDATE CASCADE
-)ENGINE=InnoDB COMMENT='Gallery images per product';
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB COMMENT='Gallery images per product';
+ 
+CREATE TABLE attributes (
 
-CREATE TABLE attributess (
 attribute_id  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
 name          VARCHAR(60) NOT NULL,
-CONSTRAINT uq_attributes_name UNIQUE (name)
-) ENGINE=InnoDB COMMENT='Variant attribute types, e.g. Color, Size';
 
+CONSTRAINT uq_attributes_name UNIQUE (name)
+)ENGINE=InnoDB COMMENT='Variant attribute types, e.g. Color, Size';
+ 
 CREATE TABLE attribute_values (
 
-valid_id     INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-attribute_id INT UNSIGNED NOT NULL,
-value        VARCHAR(60)  NOT NULL,
-CONSTRAINT attribute_id_value_unique UNIQUE(attribute_id,value),
-CONSTRAINT FK_attribute_id FOREIGN KEY (attribute_id) REFERENCES attributess(attribute_id)
-)ENGINE = InnoDB COMMENT = 'Allowed values for each attribute, e.g. Red, Blue / S, M, L';
+value_id      INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+attribute_id  INT UNSIGNED NOT NULL,
+value         VARCHAR(60) NOT NULL,
 
+CONSTRAINT uq_attribute_values UNIQUE (attribute_id, value),
+CONSTRAINT fk_attribute_values_attr FOREIGN KEY (attribute_id) REFERENCES attributes(attribute_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB COMMENT='Allowed values for each attribute, e.g. Red, Blue / S, M, L';
+ 
 CREATE TABLE product_variants (
+
 variant_id   BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
 product_id   BIGINT UNSIGNED NOT NULL,
 sku          VARCHAR(64) NOT NULL,
 price        DECIMAL(10,2) NOT NULL,
 weight_grams INT UNSIGNED NULL,
 created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
 CONSTRAINT uq_variants_sku UNIQUE (sku),
 CONSTRAINT chk_variants_price CHECK (price >= 0),
 CONSTRAINT fk_variants_product FOREIGN KEY (product_id) REFERENCES products(product_id)
-    ON DELETE CASCADE ON UPDATE CASCADE
+        ON DELETE CASCADE ON UPDATE CASCADE
 )ENGINE=InnoDB COMMENT='Purchasable SKUs - a concrete combination of attribute values for a product';
-
-
-CREATE TABLE variant_attribute_values (-- junction table it connects variants and values like the user_roles table
+ 
+CREATE TABLE variant_attribute_values (
 
 variant_id  BIGINT UNSIGNED NOT NULL,
 value_id    INT UNSIGNED    NOT NULL,
 
 PRIMARY KEY (variant_id, value_id),
 CONSTRAINT fk_vav_variant FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id)
-      ON DELETE CASCADE ON UPDATE CASCADE,
+    ON DELETE CASCADE ON UPDATE CASCADE,
 CONSTRAINT fk_vav_value FOREIGN KEY (value_id) REFERENCES attribute_values(value_id)
-      ON DELETE CASCADE ON UPDATE CASCADE
-)ENGINE=InnoDB COMMENT='Maps each variant to its set of attribute values (Color=Red, Size=M ...)';
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB COMMENT='Maps each variant to its set of attribute values (Color=Red, Size=M ...)';
  
--- INVENTORY ONE-ONE RELATIONSHIP
+-- Inventory
+ 
+CREATE TABLE inventory (
+
+inventory_id       BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+variant_id         BIGINT UNSIGNED NOT NULL,
+quantity_on_hand   INT NOT NULL DEFAULT 0,
+quantity_reserved  INT NOT NULL DEFAULT 0,
+reorder_level      INT NOT NULL DEFAULT 10,
+warehouse_location VARCHAR(100) NULL,
+updated_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+CONSTRAINT uq_inventory_variant UNIQUE (variant_id),
+CONSTRAINT chk_inventory_onhand CHECK (quantity_on_hand >= 0),
+CONSTRAINT chk_inventory_reserved CHECK (quantity_reserved >= 0),
+CONSTRAINT fk_inventory_variant FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Stock levels per variant';
 
 
-CREATE TABLE inventory ( 
+-- Cart
 
-inventory_id        BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-varient_id          BIGINT UNSIGNED NOT NULL,
-qu_on_hands         INT NOT NULL DEFAULT 0,
-qu_on_reserved      INT NOT NULL DEFAULT 0,
-record_level        INT NOT NULL DEFAULT 10,
-warehouse_location  VARCHAR(100) NULL,
-update_at           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-CONSTRAINT UNIQUE_VARIENT_ID UNIQUE(varient_id),
-CONSTRAINT Check_qu_on_hands CHECK(qu_on_hands>=0),
-CONSTRAINT Check_qu_on_reserved CHECK(qu_on_reserved>=0),
-CONSTRAINT FK_varient_id FOREIGN KEY (varient_id) REFERENCES product_variants(variant_id )
-  ON DELETE CASCADE ON UPDATE CASCADE
-)ENGINE = InnoDB COMMENT = 'STOCK LEVEL PER VARIENT...';
+CREATE TABLE cart (
 
-SELECT * FROM inventory;
+ cart_id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ user_id          BIGINT UNSIGNED NULL,
+ session_tokens   CHAR(64) NULL,
+ status           ENUM('active','converted','abadoned') NOT NULL DEFAULT 'active',
+ created_at       DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ 
+ CONSTRAINT fk_carts_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+     ON DELETE CASCADE ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Shopping carts for logged-in users or guest sessions';
+
+
+CREATE TABLE cart_item (
+
+cart_item_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+cart_id      BIGINT UNSIGNED NOT NULL,
+variant_id   BIGINT UNSIGNED NOT NULL,
+quantity      INT DEFAULT 1,
+unite_price  DECIMAL(10,2) NOT NULL,
+added_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+
+CONSTRAINT UNIQUE_CART_ITEM UNIQUE(cart_id, variant_id),
+CONSTRAINT chk_cart_items_qty CHECK (quantity > 0),
+CONSTRAINT fk_cart_items_cart FOREIGN KEY (cart_id) REFERENCES cart(cart_id)
+  ON DELETE CASCADE ON UPDATE CASCADE,
+CONSTRAINT FK_varient_id FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id)
+ON DELETE RESTRICT ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT = 'Line items inside a cart';
+ 
+
+-- Order, Payment, Shipping
+
+CREATE TABLE shipping_methods (
+
+shipping_method_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+name               VARCHAR(80) NOT NULL,
+carrier            VARCHAR(80) NOT NULL,
+base_cost          DECIMAL(8,2) NOT NULL DEFAULT 0,
+estimated_days     TINYINT UNSIGNED NOT NULL DEFAULT 3,
+
+CONSTRAINT uq_shipping_methods_name UNIQUE (name)
+)ENGINE=InnoDB COMMENT='Available shipping/carrier options';
+
+
+CREATE TABLE payment_methods (
+
+payment_method_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+user_id           BIGINT UNSIGNED NOT NULL,
+type              ENUM('card','paypal','bank_transfer','wallet') NOT NULL,
+provider          VARCHAR(60) NULL,
+account_last4     VARCHAR(4) NULL,
+is_default        BOOLEAN NOT NULL DEFAULT FALSE,
+created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+CONSTRAINT fk_payment_methods_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Saved payment instruments per user';
+
+
