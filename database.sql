@@ -265,3 +265,107 @@ CONSTRAINT fk_payment_methods_user FOREIGN KEY (user_id) REFERENCES users(user_i
 )ENGINE=InnoDB COMMENT='Saved payment instruments per user';
 
 
+
+CREATE TABLE orders (
+
+order_id             BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+order_no             VARCHAR(20) NOT NULL,
+user_id              BIGINT UNSIGNED NOT NULL,
+billing_address_id   BIGINT UNSIGNED NOT NULL,
+shipping_address_id  BIGINT UNSIGNED NOT NULL,
+shipping_method_id   INT UNSIGNED NOT NULL,
+status               ENUM('pending','confirmed','processing','shipped','delivered','cancelled','refunded'),
+sub_total            DECIMAL(10,2) NOT NULL,
+tax_amount           DECIMAL(10,2) NOT NULL DEFAULT 0,
+shipping_cost        DECIMAL(10,2) NOT NULL DEFAULT 0,
+discount             DECIMAL(10,2) NOT NULL DEFAULT 0,
+total_amount         DECIMAL(10,2) NOT NULL ,
+placed_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+updated_at           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+CONSTRAINT UNIQUE_orders UNIQUE(order_id),
+CONSTRAINT chk_orders_totals CHECK (total_amount >= 0 AND sub_total >= 0),
+CONSTRAINT fk_orders_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+CONSTRAINT fk_billing_address_id FOREIGN KEY(billing_address_id)   REFERENCES addresses(address_id) 
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+CONSTRAINT fk_orders_shipping_addr FOREIGN KEY (shipping_address_id) REFERENCES addresses(address_id)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+CONSTRAINT fk_orders_shipping_method FOREIGN KEY (shipping_method_id) REFERENCES shipping_methods(shipping_method_id)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Customer orders (financial record - never hard-deleted)';
+     
+CREATE INDEX idx_order_user_status ON orders(user_id,status);
+CREATE INDEX idx_order_placed_at ON orders(placed_at);
+
+
+CREATE TABLE order_items (
+
+order_item_id  BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+order_id       BIGINT UNSIGNED NOT NULL,
+variant_id     BIGINT UNSIGNED NOT NULL,
+product_name_snapshot VARCHAR(200) NOT NULL,
+sku_snapshot   VARCHAR(64) NOT NULL,
+quantity       INT NOT NULL,
+unit_price     DECIMAL(10,2) NOT NULL,
+line_total     DECIMAL(10,2) NOT NULL,
+
+CONSTRAINT chk_order_items_qty CHECK (quantity > 0),
+CONSTRAINT fk_order_items_order FOREIGN KEY (order_id) REFERENCES orders(order_id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+CONSTRAINT fk_order_items_variant FOREIGN KEY (variant_id) REFERENCES product_variants(variant_id)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Line items within an order; snapshots preserve historical pricing/naming';
+ 
+CREATE TABLE payments (
+
+payment_id        BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+order_id          BIGINT UNSIGNED NOT NULL,
+payment_method_id BIGINT UNSIGNED NULL,
+amount            DECIMAL(10,2) NOT NULL,
+currency          CHAR(3) NOT NULL DEFAULT 'INR',
+status            ENUM('pending','authorized','captured','failed','refunded') NOT NULL DEFAULT 'pending',
+transaction_ref   VARCHAR(120) NULL,
+paid_at           DATETIME NULL,
+
+CONSTRAINT chk_payments_amount CHECK (amount >= 0),
+CONSTRAINT fk_payments_order FOREIGN KEY (order_id) REFERENCES orders(order_id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+CONSTRAINT fk_payments_method FOREIGN KEY (payment_method_id) REFERENCES payment_methods(payment_method_id)
+    ON DELETE SET NULL ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Payment transactions against an order (an order may be paid in multiple captures)';
+
+-- COUPONS for the user 
+
+CREATE TABLE coupons (
+coupon_id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+code              VARCHAR(40) NOT NULL,
+description       VARCHAR(255) NULL,
+discount_type     ENUM('percentage','fixed') NOT NULL,
+discount_value    DECIMAL(8,2) NOT NULL,
+min_order_amount  DECIMAL(10,2) NOT NULL DEFAULT 0,
+max_uses          INT UNSIGNED NULL,
+times_used        INT UNSIGNED NOT NULL DEFAULT 0,
+valid_from        DATETIME NOT NULL,
+valid_until       DATETIME NOT NULL,
+is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+CONSTRAINT uq_coupons_code UNIQUE (code),
+CONSTRAINT chk_coupons_value CHECK (discount_value > 0),
+CONSTRAINT chk_coupons_dates CHECK (valid_until > valid_from)
+)ENGINE=InnoDB COMMENT='Promotional discount codes';
+
+
+
+CREATE TABLE order_coupons (
+
+order_id          BIGINT UNSIGNED NOT NULL,
+coupon_id         INT  UNSIGNED NOT NULL,
+discount_applied  DECIMAL(10,2) NOT NULL,
+
+PRIMARY KEY (order_id,coupon_id),
+CONSTRAINT fk_order_id FOREIGN KEY(order_id) REFERENCES orders (order_id)
+   ON DELETE CASCADE ON UPDATE CASCADE,
+CONSTRAINT fk_coupon_id FOREIGN KEY(coupon_id) REFERENCES coupons(coupon_id)
+   ON DELETE RESTRICT ON UPDATE CASCADE
+
+)ENGINE=InnoDB COMMENT='Coupons redeemed against a specific order';
