@@ -369,3 +369,58 @@ CONSTRAINT fk_coupon_id FOREIGN KEY(coupon_id) REFERENCES coupons(coupon_id)
    ON DELETE RESTRICT ON UPDATE CASCADE
 
 )ENGINE=InnoDB COMMENT='Coupons redeemed against a specific order';
+
+-- REVIEWS
+
+CREATE TABLE reviews (
+
+review_id      BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+product_id     BIGINT UNSIGNED NOT NULL,
+user_id        BIGINT UNSIGNED NOT NULL,
+order_item_id  BIGINT UNSIGNED NULL, 
+rating         TINYINT UNSIGNED NOT NULL,
+title          VARCHAR(150) NULL,
+comment        TEXT NULL,
+is_approved    BOOLEAN NOT NULL DEFAULT FALSE,
+created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+CONSTRAINT uq_reviews_user_product UNIQUE (user_id, product_id), -- user cannot make two reviews
+CONSTRAINT chk_reviews_rating CHECK (rating BETWEEN 1 AND 5),
+CONSTRAINT fk_reviews_product FOREIGN KEY (product_id) REFERENCES products(product_id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+CONSTRAINT fk_reviews_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+CONSTRAINT fk_reviews_order_item FOREIGN KEY (order_item_id) REFERENCES order_items(order_item_id)
+    ON DELETE SET NULL ON UPDATE CASCADE -- review can still happen without it so null
+)ENGINE=InnoDB COMMENT='Customer product reviews; order_item_id flags verified purchases';
+
+-- WISHLISTS
+
+
+CREATE TABLE wishlists (
+
+wishlist_id  BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+user_id      BIGINT UNSIGNED NOT NULL,
+name         VARCHAR(100) NOT NULL DEFAULT 'My Wishlist',
+created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+CONSTRAINT fk_wishlists_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Named wishlists per user';
+ 
+
+
+CREATE TABLE wishlist_items (
+
+wishlist_id  BIGINT UNSIGNED NOT NULL,
+product_id   BIGINT UNSIGNED NOT NULL,
+added_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+PRIMARY KEY (wishlist_id, product_id),
+CONSTRAINT fk_wishlist_items_wishlist FOREIGN KEY (wishlist_id) REFERENCES wishlists(wishlist_id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+CONSTRAINT fk_wishlist_items_product FOREIGN KEY (product_id) REFERENCES products(product_id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+)ENGINE=InnoDB COMMENT='Products saved inside a wishlist';
+
+
