@@ -424,3 +424,21 @@ CONSTRAINT fk_wishlist_items_product FOREIGN KEY (product_id) REFERENCES product
 )ENGINE=InnoDB COMMENT='Products saved inside a wishlist';
 
 
+CREATE TABLE audit_log (
+
+log_id      BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+table_name  VARCHAR(64) NOT NULL,
+record_id   BIGINT UNSIGNED NOT NULL,
+action      ENUM('INSERT', 'UPDATE', 'DELETE') NOT NULL,
+change_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+changed_by  BIGINT UNSIGNED NULL,
+old_values  JSON NULL,
+new_values  JSON NULL,
+
+CONSTRAINT fk_changedby FOREIGN KEY(changed_by) REFERENCES users(user_id)
+  ON DELETE SET NULL ON UPDATE CASCADE 
+  
+
+)ENGINE = InnoDB COMMENT= 'Generic change-history log used by triggers below';
+
+CREATE INDEX idx_audit_logs_table_record ON audit_log (table_name, record_id);
