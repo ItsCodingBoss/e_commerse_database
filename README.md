@@ -1,4 +1,4 @@
-##E-Commerce Platform: MySQL Database
+# E-Commerce Platform: MySQL Database
 
 A relational database schema for an online store, written in MySQL. It covers users and roles, a variant-based product catalog, inventory, carts, orders, payments, coupons, reviews, wishlists, and an audit log. Everything is connected with primary and foreign keys, and the database enforces its own data rules.
 
