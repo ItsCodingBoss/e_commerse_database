@@ -7,17 +7,9 @@ This is only the database layer. There is no website, API, or payment gateway. I
 ## Table of Contents
  
 - [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Quick Start](#quick-start)
-- [Entity-Relationship Diagram](#entity-relationship-diagram)
 - [Tables](#tables)
 - [Key Design Decisions](#key-design-decisions)
 - [Triggers and Views](#triggers-and-views)
-- [Example Queries](#example-queries)
-- [Troubleshooting](#troubleshooting)
-- [Limitations and Next Steps](#limitations-and-next-steps)
-- [License](#license)
 ---
 
 
@@ -74,6 +66,25 @@ This is only the database layer. There is no website, API, or payment gateway. I
  
 **Why different `ON DELETE` rules?**
 
+
+
+## Triggers and Views
+ 
+**Triggers**
+ 
+| Trigger | Fires | What it does |
+|---|---|---|
+| `trg_users_before_insert` | before insert on `users` | Generates a UUID if none is supplied |
+| `trg_orders_after_update` | after update on `orders` | Writes old and new status to `audit_logs` when status changes |
+| `trg_inventory_before_update` | before update on `inventory` | Blocks `quantity_on_hand` from going negative |
+ 
+**Views**
+ 
+| View | Returns |
+|---|---|
+| `vw_product_catalog` | Each active product with brand, category, available stock, average rating, review count |
+| `vw_order_summary` | Each order with customer name, status, total, item count |
+ 
 
 
 
