@@ -442,3 +442,85 @@ CONSTRAINT fk_changedby FOREIGN KEY(changed_by) REFERENCES users(user_id)
 )ENGINE = InnoDB COMMENT= 'Generic change-history log used by triggers below';
 
 CREATE INDEX idx_audit_logs_table_record ON audit_log (table_name, record_id);
+
+DELIMITER ;;
+
+CREATE TRIGGER trg_users_before_insert
+BEFORE INSERT ON users
+FOR EACH ROW
+BEGIN
+    IF NEW.uuid IS NULL OR NEW.uuid = '' THEN
+        SET NEW.uuid = UUID();
+    END IF;
+END;;
+
+-- Keep an audit trail whenever an order's status changes
+CREATE TRIGGER trg_orders_after_update
+AFTER UPDATE ON orders
+FOR EACH ROW
+BEGIN
+    IF OLD.status <> NEW.status THEN
+        INSERT INTO audit_logs (table_name, record_id, action, changed_by, old_values, new_values)
+        VALUES (
+            'orders',
+            NEW.order_id,
+            'UPDATE',
+            NULL,
+            JSON_OBJECT('status', OLD.status),
+            JSON_OBJECT('status', NEW.status)
+        );
+    END IF;
+END;;
+
+-- Prevent inventory from ever going negative through direct updates
+CREATE TRIGGER trg_inventory_before_update
+BEFORE UPDATE ON inventory
+FOR EACH ROW
+BEGIN
+    IF NEW.quantity_on_hand < 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'quantity_on_hand cannot be negative';
+    END IF;
+END;;
+
+DELIMITER ;
+
+
+
+CREATE OR REPLACE VIEW vw_product_catalog AS
+SELECT
+    p.product_id,
+    p.sku,
+    p.name,
+    p.base_price,
+    b.name AS brand_name,
+    c.name AS category_name,
+    COALESCE(SUM(i.quantity_on_hand - i.quantity_reserved), 0) AS available_stock,
+    ROUND(AVG(r.rating), 2) AS avg_rating,
+    COUNT(DISTINCT r.review_id) AS review_count
+FROM products p
+LEFT JOIN brands b            ON b.brand_id = p.brand_id
+LEFT JOIN categories c        ON c.category_id = p.category_id
+LEFT JOIN product_variants v  ON v.product_id = p.product_id
+LEFT JOIN inventory i         ON i.variant_id = v.variant_id
+LEFT JOIN reviews r           ON r.product_id = p.product_id AND r.is_approved = TRUE
+WHERE p.is_active = TRUE
+GROUP BY p.product_id, p.sku, p.name, p.base_price, b.name, c.name;
+
+-- Order summary view: one row per order with customer and item count
+CREATE OR REPLACE VIEW vw_order_summary AS
+SELECT
+    o.order_id,
+    o.order_no,
+    CONCAT(u.first_name, ' ', u.last_name) AS customer_name,
+    o.status,
+    o.total_amount,
+    COUNT(oi.order_item_id) AS item_count,
+    o.placed_at
+FROM orders o
+JOIN users u ON u.user_id = o.user_id
+LEFT JOIN order_items oi ON oi.order_id = o.order_id
+GROUP BY o.order_id, o.order_no, customer_name, o.status, o.total_amount, o.placed_at;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
